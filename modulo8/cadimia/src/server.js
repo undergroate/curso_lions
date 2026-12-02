@@ -1,50 +1,27 @@
 import 'dotenv/config';
 import express from 'express';
 import conectarBanco from './db.js';
-import matricula from './models/matricula.js';
+import Matricula from './models/matricula.js';
+import { calcularValoresMatricula } from './function.js';
+
 const app = express();
 
 app.use(express.json());
 conectarBanco();
 
-
-
-
-
-
-
 app.post('/matriculas', async (req, res) => {
-const criarMatricula = async (req, res) => {
   try {
     const { modalidade, plano, dataMatricula, ...outrosDados } = req.body;
 
-    // 1. Definição do Valor Mensal
-    const tabelaValores = {
-      'Musculação': 90,
-      'Funcional': 120,
-      'Dança': 100
-    };
+  const resultado = calcularValoresMatricula(modalidade, plano);
 
-    const valorMensal = tabelaValores[modalidade];
-
-    if (!valorMensal) {
-      return res.status(400).json({ erro: 'Modalidade inválida.' });
+    if (resultado.erro) {
+      return res.status(400).json({ erro: resultado.erro });
     }
 
-    // 2. Cálculo do Valor Total
-    let valorTotal = 0;
+      const { valorMensal, valorTotal } = resultado;
 
-    if (plano === 'Mensal') {
-      valorTotal = valorMensal * 1;
-    } else if (plano === 'Trimestral') {
-      valorTotal = (valorMensal * 3) * 0.90; // 10% de desconto
-    } else if (plano === 'Semestral') {
-      valorTotal = (valorMensal * 6) * 0.85; // 15% de desconto
-    } else {
-      return res.status(400).json({ erro: 'Plano inválido.' });
-    }
-
-    // 3. Salvar no banco e retornar com status 201
+    
     const novaMatricula = await Matricula.create({
       ...outrosDados,
       modalidade,
@@ -59,7 +36,88 @@ const criarMatricula = async (req, res) => {
   } catch (error) {
     return res.status(500).json({ erro: 'Erro ao criar matrícula', detalhes: error.message });
   }
-};
+});
+
+// ==========================================
+// 3.2 LISTAR TODOS OS PEDIDOS (READ)
+// ==========================================
+
+app.get('/matriculas', async (req, res) => {
+  try {
+    const matriculas = await Matricula.find();
+    return res.status(200).json(matriculas);
+  } catch (erro) {
+    return res.status(500).json({ erro: 'Erro ao buscar matrículas' });
+  }
+});
+
+// ==========================================
+// 3.3 BUSCAR MATRICULAS POR CLIENTE (QUERY PARAMS)
+// ==========================================
+
+app.get('/matriculas/busca', async (req, res) => {
+  try {
+    const { cliente } = req.query;
+
+    // Se o usuário não digitar nada na busca, traz todos
+    if (!cliente) {
+      const todos = await Matricula.find();
+      return res.status(200).json(todos);
+    }
+
+    // Busca ignorando maiúsculas/minúsculas ('i') e partes do nome ($regex)
+    const matriculasEncontradas = await Matricula.find({
+      nomeCliente: { $regex: cliente, $options: 'i' }
+    });
+
+    return res.status(200).json(matriculasEncontradas);
+  } catch (erro) {
+    return res.status(500).json({ erro: 'Erro na busca por cliente' });
+  }
+});   
+
+
+// ==========================================
+// 3.4 ATUALIZAR STATUS DO PEDIDO (UPDATE)
+// ==========================================
+
+app.patch('/matriculas/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const matriculaAtualizada = await Matricula.findByIdAndUpdate(
+      id,
+      req.body,
+      { returnDocument: 'after', runValidators: true }
+    );
+
+    if (!matriculaAtualizada) {
+      return res.status(404).json({ mensagem: 'Matrícula não encontrada!' });
+    }
+
+    return res.status(200).json(matriculaAtualizada);
+  } catch (erro) {
+    return res.status(400).json({ erro: 'Erro ao atualizar matrícula', detalhes: erro.message });
+  }
+});
+// ==========================================
+// 3.5 REMOVER MATRICULA (DELETE)
+// ==========================================
+app.delete('/matriculas/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const matriculaRemovida = await Matricula.findByIdAndDelete(id);
+
+    if (!matriculaRemovida) {
+      return res.status(404).json({ mensagem: 'Matrícula não encontrada!' });
+    }
+
+    return res.status(200).json({ mensagem: 'Matrícula removida com sucesso!' });
+  } catch (erro) {
+    return res.status(400).json({ erro: 'Erro ao deletar matrícula' });
+  }
+});
 
 
 
@@ -67,16 +125,8 @@ const criarMatricula = async (req, res) => {
 
 
 
-
-
-
-
-
-
-
-
-
-const PORTA = process.env.PORT || 3000;
-app.listen(PORTA, () => {
-  console.log(`🚀 Servidor da Cantina rodando na porta ${PORT}`);
-})
+  
+  const PORTA = process.env.PORT || 3000;
+  app.listen(PORTA, () => {
+  console.log(`🚀 Servidor da Cantina rodando na porta ${PORTA}`);
+})   

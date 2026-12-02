@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 
-const pedidoSchema = new mongoose.Schema({
+const matriculaSchema = new mongoose.Schema({
   nomeCliente: {
     type: String,
-    required: true
+    required: true,
+    tolowercase: true
   },
   idade: {
     type: Number,
@@ -12,15 +13,17 @@ const pedidoSchema = new mongoose.Schema({
   modalidade: {
     type: String,
     required: true,
-    enum: ['musculacao', 'funcional', 'dança']
+    enum: ['Musculacao', 'Funcional', 'Dança'],
+    tolowercase: true
   },
 plano: {
     type: String,
     required: true,
-    enum: ['mensal', 'trimestral', 'semestral',]
+    enum: ['Mensal', 'Trimestral', 'Semestral'],
+    tolowercase: true
   },
-  dataMatricula: {
-    type: string,
+dataMatricula: {
+    type: String,
     required: true    
   },
   valorMensal: {
@@ -32,11 +35,11 @@ plano: {
   },
   status: {
     type: String,
-    default: 'ativa',
-    enum: ['ativa', 'cancelada', 'pausada']
+    default: 'Ativa',
+    enum: ['Ativa', 'Cancelada', 'Pausada']
   }
 });
 
-const matricula = mongoose.model('Matricula', matriculaSchema);
+const matricula = mongoose.model('matricula', matriculaSchema);
 
 export default matricula;
